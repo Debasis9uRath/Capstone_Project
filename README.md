@@ -46,8 +46,6 @@ This project is a fictional educational exercise built entirely on synthetic dat
 
 ## Part A Files & Repository Layout
 
-Everything lives inside your project folder (uploaded as repository root `.`):
-
 ```text
 .
 ├── data/
@@ -101,4 +99,53 @@ python scripts/partA_merge_summaries.py
 python scripts/partA_numpy_summaries.py
 python scripts/partA_eda_and_quality.py
 python scripts/partA_hypothesis_tests.py
+```
+
+## Part B Files & Repository Layout
+
+```text
+.
+├── experiments/
+│   └── experiment_log.csv
+├── models/
+│   ├── eta_pipeline.joblib
+│   ├── cancel_pipeline.joblib
+│   ├── cancel_threshold.json
+│   └── cancel_mlp.pt
+├── reports/
+│   ├── partB_eta_model.md
+│   ├── partB_cancel_risk.md
+│   └── partB_neural_challenger.md
+├── scripts/
+│   ├── partB_eta_model.py
+│   ├── partB_cancel_risk.py
+│   └── partB_neural_challenger.py
+└── src/
+    └── features.py
+```
+
+### Part B File Breakdown
+
+* `src/features.py` — Builds leak-free order-time features (`build_features`, `compute_restaurant_freq_counts`, `make_feature_transformer`), preprocessors (`build_preprocessor`), ETA pipelines (`build_eta_pipeline`), stratified ETA validation split helper (`get_eta_validation_split`), feature name/baseline extractors, and full-rank design matrix verification (`verify_linear_design_matrix_rank`).
+* `scripts/partB_eta_model.py` — Runs Part B Stage 1 (Tasks 1–8): baseline RMSE, feature/leakage audit, `LinearRegression` and odd-$k$ `KNN` CV, `Ridge`/`Lasso`/`ElasticNet` tuning, `RandomForestRegressor` and early-stopped `XGBRegressor`, `GridSearchCV` + `RandomizedSearchCV` logged to `experiments/experiment_log.csv`, segment/residual analysis, and serialized `models/eta_pipeline.joblib`.
+* `scripts/partB_cancel_risk.py` — Runs Part B Stage 2 (Tasks 9–16): imbalance and INR `120` FN / `15` FP cost framing, empirical leakage audit (`refund_issued`, `delivery_time_min`), default vs. `class_weight='balanced'` logistic regression, 5-approach stratified 5-fold CV, unpruned vs. pruned Gini decision trees, OOF cost-based threshold tuning (`models/cancel_threshold.json`), `XGBClassifier` SHAP explanations, and serialized `models/cancel_pipeline.joblib`.
+* `scripts/partB_neural_challenger.py` — Runs Part B Stage 3 (Tasks 17–21): `CancellationChallengerMLP` (`Linear -> BatchNorm1d -> ReLU` hidden blocks, raw logit output, He initialization, parameter count check), positive-weighted `BCEWithLogitsLoss` + `Adam`, stratified 80/20 split (`seed=42`) and 5-step batch loop (`batch_size=256`), `ReduceLROnPlateau` + early stopping (`patience=8`, cap `60`) with `models/cancel_mlp.pt` checkpoint reload verification, and held-out test comparison against Stage 2.
+* `experiments/experiment_log.csv` — Tracks Stage 1 tuning runs (`GRID_RIDGE_*`, `RAND_RF_*`) with empty test columns and a single `FINAL` row (`Ridge`, `alpha=1.0`, `test_rmse=5.5863`, `test_mae=4.1541`, `test_r2=0.8565`) tagged with `data_version` (SHA-256 of `data/train.csv`).
+* `models/` — Stores compressed (`compress=3`, `< 25 MB`) serialized pipelines (`eta_pipeline.joblib`, `cancel_pipeline.joblib`), the OOF-tuned cancellation threshold (`cancel_threshold.json` at `0.11`), and best PyTorch challenger weights (`cancel_mlp.pt`).
+* `reports/partB_eta_model.md`, `reports/partB_cancel_risk.md`, `reports/partB_neural_challenger.md` — Programmatically updated Markdown reports for Stages 1, 2, and 3.
+
+### Part B Stage Summaries
+
+* **Stage 1 — ETA Regression (`delivery_time_min`):** Beats the `14.7496` min constant-mean test baseline (`53.9166` min train mean; target `<= 10.3247` min) using `Ridge` (`alpha=1.0`), reaching **5.5863 min** test RMSE (**62.13%** reduction), `4.1541` min MAE, and `0.8565` $R^2$.
+* **Stage 2 — Cancellation-Risk Classification (`cancelled`):** Addresses `6.54%` train (`6.56%` test) positive imbalance under `INR 120` FN / `INR 15` FP costs; selects `(a) LogisticRegression (default)` via 5-fold CV PR-AUC (`0.2636`), tunes threshold **`0.11`** on training OOF predictions to achieve **5,374.16 INR / 1,000 orders** on the test set (`PR-AUC=0.3306`, `recall=0.5541`, `precision=0.2266`), and adds `XGBClassifier` SHAP explanations.
+* **Stage 3 — PyTorch Neural Challenger (`CancellationChallengerMLP`):** Builds a `4,353`-parameter MLP (`31` dense input features $\rightarrow$ `64` $\rightarrow$ `32` $\rightarrow$ `1` logit) with He initialization, `pos_weight=14.2843` weighted BCE, `Adam`, `ReduceLROnPlateau`, and early stopping (best val PR-AUC `0.3045` at epoch `12`, stopped at epoch `20`); at its validation-tuned threshold (`0.71`), it scores `0.2713` test PR-AUC (`0.4650` recall, `0.2664` precision, `5,474.50 INR / 1,000 orders`), leading to a recommendation to keep serving Stage 2's `(a) LogisticRegression (default)`.
+
+## Running Part B
+
+Run from the repository root (`.`):
+
+```bash
+python scripts/partB_eta_model.py
+python scripts/partB_cancel_risk.py
+python scripts/partB_neural_challenger.py
 ```

@@ -1,0 +1,9 @@
+{
+  "chosen_approach": "(a) LogisticRegression (default)",
+  "threshold": 0.11,
+  "cost_fn_inr": 120.0,
+  "cost_fp_inr": 15.0,
+  "cost_unit": "INR per 1,000 orders",
+  "oof_expected_cost_per_1000_inr": 5662.6254,
+  "oof_default_0_5_cost_per_1000_inr": 7504.7032
+}
