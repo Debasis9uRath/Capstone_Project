@@ -149,3 +149,42 @@ python scripts/partB_eta_model.py
 python scripts/partB_cancel_risk.py
 python scripts/partB_neural_challenger.py
 ```
+
+
+
+## Part C Files & Repository Layout
+
+```text
+.
+├── data/
+│   ├── customers.csv
+│   ├── interactions.csv
+│   ├── anomaly_truth.csv
+│   ├── train.csv
+│   └── test.csv
+├── reports/
+│   └── partC_customer_intelligence.md
+└── scripts/
+    └── partC_customer_intelligence.py
+```
+
+### Part C File Breakdown
+
+* `scripts/partC_customer_intelligence.py` — Runs all five Part C customer intelligence tasks and idempotently updates `reports/partC_customer_intelligence.md` (`CUST_INTEL_TASK1_*` through `CUST_INTEL_TASK5_*`).
+* `reports/partC_customer_intelligence.md` — Programmatically generated Markdown report covering customer segmentation, PCA dimensionality reduction, basket anomaly detection, contamination sensitivity, and item-based collaborative filtering[cite: 2].
+
+### Part C Task Summaries
+
+* **Task 1 — Behavioural Segmentation (`K = 2..7`):** Standardizes `monthly_orders`, `avg_order_value_inr`, `promo_share`, and `late_night_share` across `1,800` customers and fits `KMeans` (`n_init=10`, `seed=42`), selecting **$K = 3$** (`WCSS = 900.64`, peak pairwise-distance `Dunn index = 0.3342`).
+* **Task 2 — Segment Profiles & PCA:** Profiles the three segments (**Late-Night Cravers**, **High-Value Regulars**, and **Deal-Driven Frequenters**) on unscaled feature means with concrete actions, fits PCA on standardized features (`3` components needed for $\ge 95\%$ variance; ratios summing to `1.0000`), reports 2D centroid coordinates, and notes PCA's linear and 2D-projection limitations.
+* **Task 3 — Basket Anomaly Detection:** Combines `train.csv` and `test.csv` (`11,960` rows) with median numeric imputation and evaluates z-score (`|z| > 3` on `order_value_inr`, `F1 = 1.0000`), IQR (`1.5x` on `order_value_inr`, `F1 = 0.8696`), and `IsolationForest(contamination=0.01, random_state=42)` (`F1 = 0.9750`) against `anomaly_truth.csv` (`120` anomalies).
+* **Task 4 — Anomaly Sensitivity & Limits:** Tests `IsolationForest` at `contamination` in `{0.005, 0.01, 0.02}` and provides a concise ($\le 120$-word) deployment choice and z-score skewness/masking assessment grounded in Part A's `order_value_inr` skewness (`10.5778`).
+* **Task 5 — Item-Based Collaborative Filtering:** Reports `0.9178` (`91.78%`) matrix sparsity on `interactions.csv`, evaluates an 80/20 random split (`seed=42`) showing item-based RMSE (`0.9958`) below global-mean RMSE (`1.1759`), and refits on all ratings to output top-5 unrated restaurant recommendations for users `1`, `2`, and `3` with ties broken by smaller `restaurant_id`.
+
+## Running Part C
+
+Run from the repository root (`.`):
+
+```bash
+python scripts/partC_customer_intelligence.py
+```
