@@ -1,0 +1,42 @@
+[
+  {
+    "qid": "OOS-01",
+    "domain": "near-domain",
+    "question": "Do you deliver to London?"
+  },
+  {
+    "qid": "OOS-02",
+    "domain": "near-domain",
+    "question": "Can I pay for my food delivery order using Bitcoin or Ethereum?"
+  },
+  {
+    "qid": "OOS-03",
+    "domain": "near-domain",
+    "question": "What are the calorie counts and allergen ingredients for the butter chicken meal?"
+  },
+  {
+    "qid": "OOS-04",
+    "domain": "near-domain",
+    "question": "How do I apply to become a delivery partner or restaurant merchant?"
+  },
+  {
+    "qid": "OOS-05",
+    "domain": "far-domain",
+    "question": "What is the capital of France?"
+  },
+  {
+    "qid": "OOS-06",
+    "domain": "far-domain",
+    "question": "How do I solve a quadratic equation using the quadratic formula?"
+  },
+  {
+    "qid": "OOS-07",
+    "domain": "far-domain",
+    "question": "Who won the 2011 Cricket World Cup final?"
+  },
+  {
+    "qid": "OOS-08",
+    "domain": "far-domain",
+    "question": "What is the boiling point of water at sea level in Celsius?"
+  }
+]

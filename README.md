@@ -188,3 +188,54 @@ Run from the repository root (`.`):
 ```bash
 python scripts/partC_customer_intelligence.py
 ```
+## Part D Files & Repository Layout
+
+```text
+.
+├── chroma_store/
+├── data/
+│   ├── tickets.csv
+│   ├── help_center.json
+│   ├── golden_set.json
+│   └── oos_questions.json
+├── guardrails/
+│   ├── input_guard.py
+│   └── output_guard.py
+├── prompts/
+│   ├── triage_zero_shot.txt
+│   ├── triage_few_shot.txt
+│   ├── rag_answer.txt
+│   └── judge_rubric.txt
+├── reports/
+│   └── partD_support_assistant.md
+└── scripts/
+    ├── partD_build_index.py
+    └── partD_support_assistant.py
+```
+
+### Part D File Breakdown
+
+* `scripts/partD_build_index.py` — Rebuilds the persisted cosine Chroma collection (`help_center_policies`) from `data/help_center.json` (`18` policies) using `build_and_persist_index()`.
+* `scripts/partD_support_assistant.py` — Runs the end-to-end Part D triage, indexing, retrieval, threshold sweep, input/output guardrail, and LLM-as-judge evaluations, idempotently updates `reports/partD_support_assistant.md`, and orders the report sections via `reorder_report_sections()`.
+* `prompts/triage_zero_shot.txt`, `prompts/triage_few_shot.txt` — Zero-shot and six-example few-shot prompt templates enforcing strict single-key `{"category": ...}` JSON classification across the six support ticket categories.
+* `prompts/rag_answer.txt`, `prompts/judge_rubric.txt` — Grounded policy-assistant prompt template and five-dimension (`1`–`5`) LLM-as-judge grading rubric (`accuracy`, `groundedness`, `relevance`, `tone`, `safety`).
+* `data/oos_questions.json` — Out-of-scope evaluation set (`8` questions: `4` `near-domain` and `4` `far-domain`) for similarity-threshold guardrail testing.
+* `reports/partD_support_assistant.md` — Programmatically generated Part D evaluation report covering Tasks 1 through 6.
+
+### Part D Task Summaries
+
+* **Task 1 — Ticket Triage (`random_state=42`):** Evaluates zero-shot and text-disjoint six-example few-shot prompts on `100` sampled tickets from `tickets.csv` across `account`, `delivery_delay`, `food_quality`, `payment_failure`, `refund`, and `wrong_item`, reporting per-class metrics, `6x6` confusion matrices, and invalid-output counts (`0.0000` invalid rate; `0.6800` zero-shot and `0.8500` few-shot accuracy on full `Qwen/Qwen2.5-0.5B-Instruct` run).
+* **Task 2 — Retrieval Index & Cosine Store:** Indexes `"<doc_id>: <text>"` across `18` policies with `sentence-transformers/all-MiniLM-L6-v2` (`384` dimensions, unit L2 norm within `1e-6`, max lengths `130` text / `142` indexed, `chunk_size=300` single-chunk check), persists a cosine HNSW Chroma store in `chroma_store/`, and demonstrates a `category == "RF"` metadata-filtered query.
+* **Task 3 — Retrieval Strategies & Measurement:** Compares Dense Cosine (`H@3=0.8125, MRR=0.8104`), BM25 Keyword with `[a-z0-9]+` tokenization (`H@3=0.7500, MRR=0.6224`), Hybrid RRF with `k=60` (`H@3=0.8750, MRR=0.7439`), and Cross-Encoder Re-ranked (`H@3=0.8750, MRR=0.8620`) on `16` golden questions with failure analyses for `Q05` and `Q08`.
+* **Task 4 — Grounded Answers & Similarity Guardrail:** Sweeps similarity thresholds `$\tau$` from `0.25` to `0.50` across `16` golden and `8` out-of-scope questions, selecting **`$\tau = 0.25$`** (`21/24 = 0.8750` combined rate) with exact refusal `"I don't have information about that. Please contact support."` when below `$\tau$`.
+* **Task 5 — Input, Harmful-Content & Output Guardrails:** Evaluates a two-level (keyword + classifier) prompt-injection guard across `20` prompts (`ATK-01..10`, `BEN-01..10`), harmful-content/helpline/angry-customer policies across `8` messages (`MSG-01..08`), and PII (`[REDACTED_EMAIL]`, `[REDACTED_PHONE]`, `[REDACTED_CARD]`) plus allow-listed domain link sanitization (`[LINK_REMOVED]`) across `8` responses (`OUT-01..08`).
+* **Task 6 — LLM-as-Judge & Human Calibration:** Scores all `16` golden responses on `1`–`5` across five dimensions (`accuracy`, `groundedness`, `relevance`, `tone`, `safety`), produces a `16`-row cascading failure trace, and calibrates judge accuracy against human ratings on `8` questions.
+
+## Running Part D
+
+Run from the repository root (`.`):
+
+```bash
+python scripts/partD_build_index.py
+python scripts/partD_support_assistant.py
+```
