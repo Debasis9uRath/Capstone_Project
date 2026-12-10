@@ -1,4 +1,47 @@
-﻿.venv/
+﻿# Byte-compiled files & caches
 __pycache__/
 *.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Virtual environments & local notebook checkpoints
+.venv/
+venv/
+env/
+ENV/
+*.venv/
+.ipynb_checkpoints/
+
+# Chroma vector store & local model / Hugging Face cache
+chroma_store/
+chroma_db/
+data/chroma/
+.chroma/
+.cache/
+huggingface/
+hf_cache/
+
+# Prediction logs, runtime logs & temporary files
+logs/
+*.log
+predictions*.csv
+predictions*.jsonl
+predictions*.parquet
+*.tmp
+*.bak
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# PyCharm, editor & OS metadata
 .idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
