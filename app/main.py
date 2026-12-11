@@ -12,6 +12,8 @@ import pandas as pd
 import torch
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+import time
+from mlops.monitoring import MONITOR
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = PROJECT_ROOT / "src"
@@ -330,16 +332,36 @@ def _order_to_dataframe(payload: OrderPredictRequest) -> pd.DataFrame:
 
 @app.post("/predict/eta", response_model=EtaPredictResponse)
 def predict_eta(payload: OrderPredictRequest) -> EtaPredictResponse:
+    t0 = time.perf_counter()
+    model_ver = app.state.models_info["eta_model"]["version"]
     df = _order_to_dataframe(payload)
     try:
         pred = app.state.eta_pipeline.predict(df)
         eta_val = float(pred[0])
+        latency_ms = (time.perf_counter() - t0) * 1000.0
+        MONITOR.record_prediction(
+            endpoint="/predict/eta",
+            model_version=model_ver,
+            prediction=round(eta_val, 4),
+            confidence=None,
+            latency_ms=latency_ms,
+            is_error=False,
+        )
     except Exception as exc:
+        latency_ms = (time.perf_counter() - t0) * 1000.0
+        MONITOR.record_prediction(
+            endpoint="/predict/eta",
+            model_version=model_ver,
+            prediction=None,
+            confidence=None,
+            latency_ms=latency_ms,
+            is_error=True,
+        )
         raise HTTPException(status_code=500, detail=f"ETA prediction failed: {exc}") from exc
 
     return EtaPredictResponse(
         eta_minutes=eta_val,
-        model_version=app.state.models_info["eta_model"]["version"],
+        model_version=model_ver,
     )
 
 

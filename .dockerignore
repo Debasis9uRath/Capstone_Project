@@ -1,0 +1,46 @@
+# Git metadata & ignore files
+.git/
+.gitignore
+.dockerignore
+
+# Virtual environments & notebook checkpoints
+.venv/
+venv/
+env/
+ENV/
+*.venv/
+.ipynb_checkpoints/
+
+# Python bytecode & test/lint caches
+**/__pycache__/
+**/*.py[cod]
+**/*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Chroma vector store & local caches
+chroma_store/
+chroma_db/
+data/chroma/
+.chroma/
+.cache/
+huggingface/
+hf_cache/
+
+# Logs & temporary files
+logs/
+**/*.log
+*.tmp
+*.bak
+
+# Environment secrets & IDE/OS clutter
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
