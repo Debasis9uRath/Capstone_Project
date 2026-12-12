@@ -239,3 +239,59 @@ Run from the repository root (`.`):
 python scripts/partD_build_index.py
 python scripts/partD_support_assistant.py
 ```
+## Part E Files & Repository Layout
+
+```text
+.
+├── app/
+│   └── main.py
+├── docs/
+│   ├── decisions.md
+│   ├── model_card_cancel_risk.md
+│   ├── model_card_eta.md
+│   └── verification_log.md
+├── logs/
+│   └── predictions.jsonl
+├── mlops/
+│   ├── drift.py
+│   ├── monitoring.py
+│   └── pipeline_gates.py
+├── reports/
+│   └── partE_serving_and_responsible_ai.md
+├── scripts/
+│   ├── PartE_serving_and_responsible_ai.py
+│   ├── PartE_task4_monitoring.py
+│   └── PartE_task6_responsible_ai.py
+├── tests/
+│   └── api_checks.py
+├── Dockerfile
+└── .dockerignore
+```
+
+### Part E File Breakdown
+
+* `app/main.py` — Exposes FastAPI endpoints (`GET /`, `GET /health`, `GET /info`, `POST /predict/eta`, `POST /predict/cancel-risk`, and `POST /support/ask`), runs the Part D retrieval/guardrail assistant flow, and provides `upsert_parte_report_section()` for idempotent report updates.
+* `tests/api_checks.py` — Runs endpoint health/status assertions, invalid-input `422` checks, `5`-row offline-to-API parity checks (`<= 1e-9` difference), and prompt-injection refusal checks.
+* `Dockerfile`, `.dockerignore` — Containerizes the service on `python:3.11-slim` (`uvicorn app.main:app --host 0.0.0.0 --port 8000` on port `8000`) while excluding virtual environments, `chroma_store/`, logs, and caches from the build context.
+* `mlops/pipeline_gates.py` — Implements release gate checks across data quality (`data_quality_gate`), model performance (`model_gate`), and prediction outputs (`output_gate`).
+* `mlops/monitoring.py`, `scripts/PartE_task4_monitoring.py` — Tracks thread-safe metrics (`total_predictions`, `total_errors`, rolling cancel-risk flag gauge over the last `100` cancel-risk calls, and P50/P95/P99 latency percentiles), logs privacy-safe JSONL entries to `logs/predictions.jsonl`, and simulates `200` requests.
+* `mlops/drift.py` — Computes two-sample Kolmogorov–Smirnov tests and quantile-binned PSI (with deduplicated edges and `1e-4` empty-bin smoothing) across six numeric inputs (`items`, `order_value_inr`, `distance_km`, `prep_time_min`, `rider_load`, `promo_used`, marking non-model inputs) and categorical `weather` (`clear`, `rain`, `heavy_rain`, `missing`) for `data/train.csv` vs. `data/test.csv` and a `seed=42` shifted test set (`distance_km + 4` and `25%` `heavy_rain`), alongside a two-sentence retraining policy.
+* `scripts/PartE_task6_responsible_ai.py` — Computes per-city fairness metrics (`selection_rate`, `TPR`, `FPR`, `precision`, demographic parity difference, equal opportunity difference, and selection ratio), classifies fields across generated CSV and JSON/JSONL artifacts as direct identifiers, quasi-identifiers, or non-identifying with a log-identifier policy, generates `docs/model_card_eta.md`, `docs/model_card_cancel_risk.md`, and `docs/decisions.md`, and defines the three-band human-oversight escalation policy.
+* `scripts/PartE_serving_and_responsible_ai.py` — Orchestrates Part E tasks and updates/orders sections in `reports/partE_serving_and_responsible_ai.md`.
+
+### Part E Task Summaries
+
+* **Task 1 — FastAPI Serving & Offline Parity:** Serves ETA, cancellation-risk, and `/support/ask` endpoints with exact numerical parity (`<= 1e-9` difference) against offline `joblib` pipelines embedding `build_features` and enforces prompt-injection refusal.
+* **Task 2 — Container Packaging & Environment Isolation:** Packages the application with `Dockerfile`, `.dockerignore`, and `requirements.txt`, recording local Windows Docker CLI constraints and safe refusal behavior when index or model weights are absent.
+* **Task 3 — Release Gates & Verification:** Enforces data quality, model, and output gates (`pipeline_gates.py`), verified on passing training data and failing constant-feature test cases.
+* **Task 4 — Structured Logging & Metrics:** Records operational JSONL telemetry in `logs/predictions.jsonl` without sensitive raw payloads/identifiers and reports counters, rolling cancel-risk flag gauge, and P50/P95/P99 latencies across `200` simulated requests.
+* **Task 5 — Drift Detection:** Evaluates KS statistics and PSI on reference vs. test and shifted test datasets (`distance_km + 4`, `heavy_rain` at `25%` with `seed=42`), flagging drift across `no drift` (`< 0.1`), `monitor` (`0.1–0.2`), and `significant drift` (`> 0.2`) and defining a two-sentence retraining policy.
+* **Task 6 — Responsible AI:** Evaluates city-level cancellation fairness (noting small positive counts and mitigation trade-offs), classifies CSV/JSON fields for privacy and log-ID minimization, writes model cards and `docs/decisions.md`, and maps risk probability bands to human-oversight actions and costs per `1,000` orders.
+
+## Running Part E
+
+Run from the repository root (`.`):
+
+```bash
+python scripts/PartE_serving_and_responsible_ai.py
+```

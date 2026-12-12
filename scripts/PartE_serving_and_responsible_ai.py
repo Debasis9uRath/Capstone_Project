@@ -43,6 +43,7 @@ SECTION_ORDER = [
     "PARTE_TASK3",
     "PARTE_TASK4",
     "PARTE_DRIFT",
+    "PARTE_TASK6",
 ]
 
 MODEL_REQUIRED_COLS = [
@@ -366,6 +367,18 @@ def run_drift_section() -> None:
     )
 
 
+def run_task6_section() -> None:
+    """Execute PartE_task6_responsible_ai.run_task6_responsible_ai() to update PARTE_TASK6."""
+    from PartE_task6_responsible_ai import run_task6_responsible_ai
+
+    run_task6_responsible_ai(
+        test_path=TEST_CSV_PATH,
+        cancel_model_path=CANCEL_PIPELINE_PATH,
+        write_report=True,
+        report_path=REPORT_PATH,
+    )
+
+
 def reorder_report_sections(report_path: Path = REPORT_PATH) -> None:
     if not report_path.exists():
         return
@@ -412,6 +425,7 @@ def main() -> None:
         upsert_parte_report_section(marker, inner, report_path=REPORT_PATH)
 
     run_drift_section()
+    run_task6_section()
     reorder_report_sections(REPORT_PATH)
     print(f"Generated complete Part E report: {REPORT_PATH}")
 

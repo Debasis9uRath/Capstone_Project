@@ -89,7 +89,7 @@ E:\pythonProject\.venv\CAPSTONE\lib\site-packages\sklearn\preprocessing\_encoder
 ## Task 4 — Structured Logging & Metrics
 
 - **Structured JSONL Logging (`logs/predictions.jsonl`):** Records one JSON line per prediction request containing `timestamp`, `model_version`, `endpoint`, `prediction`, `confidence`, and `latency_ms`—never raw request payloads, personal data, or keys/secrets.
-- **Metrics (`mlops/monitoring.py`):** Tracks `total_predictions=100` and `total_errors=0`, rolling cancel-risk flag gauge over the last 100 cancel-risk calls (`0.0000`), and latency percentiles (`P50=12.6354 ms`, `P95=15.7122 ms`, `P99=16.5569 ms`).
+- **Metrics (`mlops/monitoring.py`):** Tracks `total_predictions=100` and `total_errors=0`, rolling cancel-risk flag gauge over the last 100 cancel-risk calls (`0.0000`), and latency percentiles (`P50=13.8683 ms`, `P95=20.3456 ms`, `P99=23.0533 ms`).
 - **Tail Latency Note:** P99 captures worst-case tail latency experienced by 1 in 100 requests—where queuing, cold paths, or slow transforms degrade user experience—whereas the average masks spikes behind fast requests.
 
 <!-- PARTE_TASK4_END -->
@@ -131,3 +131,101 @@ E:\pythonProject\.venv\CAPSTONE\lib\site-packages\sklearn\preprocessing\_encoder
 We trigger scheduled model retraining and shadow validation whenever any production model feature exhibits significant drift (PSI > 0.2) for two consecutive evaluation windows or whenever multiple features enter the monitor band (0.1 <= PSI <= 0.2) alongside a measurable drop in live proxy metrics or label quality. Drift on non-model leakage-excluded inputs (such as prep_time_min or rider_load) triggers an upstream data-pipeline and operational root-cause investigation first, escalating to model retraining only if downstream model features or error rates also degrade.
 
 <!-- PARTE_DRIFT_END -->
+
+<!-- PARTE_TASK6_START -->
+
+## Task 6 — Responsible AI (Fairness, Privacy, Documentation & Human Oversight)
+
+### (i) Fairness Evaluation
+
+| City | Orders | Positives | Pred Positives | Selection Rate | TPR | FPR | Precision |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bengaluru` | 518 | 33 | 84 | 0.1622 | 0.4848 | 0.1402 | 0.1905 |
+| `Delhi` | 450 | 25 | 60 | 0.1333 | 0.4800 | 0.1129 | 0.2000 |
+| `Hyderabad` | 426 | 29 | 65 | 0.1526 | 0.6897 | 0.1134 | 0.3077 |
+| `Mumbai` | 525 | 29 | 107 | 0.2038 | 0.6207 | 0.1794 | 0.1682 |
+| `Pune` | 473 | 41 | 70 | 0.1480 | 0.5122 | 0.1134 | 0.3000 |
+
+- **Demographic Parity Difference (DPD):** `0.0705`
+- **Equal Opportunity Difference (EOD):** `0.2097`
+- **Selection Ratio (min / max selection rate):** `0.6541` — **FLAGGED (< 0.80)**
+- **Interpretation, Small-Sample Caveat & Mitigation Trade-off:** At threshold `0.11` on `data/test.csv`, Demographic Parity Difference is `0.0705`, Equal Opportunity Difference is `0.2097`, and Selection Ratio is `0.6541` (FLAGGED (< 0.80)). Because positive cancellation counts per city on the test split are small, individual city TPR, FPR, and precision values have high sampling variance and should not be over-interpreted from a single split alone. **Proposed Mitigation & Trade-Off:** Apply post-hoc city-level probability threshold calibration (or class-balanced sample weights during retraining) to bring city selection rates closer together; the trade-off is potential slight degradation in overall PR-AUC or higher cost per prevented cancellation if thresholds are lowered in higher-volume cities.
+
+### (ii) Privacy Classification & Logging Policy
+
+- **Pseudonymisation:** Pseudonymisation replaces or transforms personal or identifying attributes with a reversible or keyed token/pseudonym so the record cannot be tied to an individual without additional secret mapping information, while still permitting join or correlation across records.
+- **Anonymisation:** Anonymisation irreversibly alters, aggregates, or strips identifying information so that individuals cannot be re-identified by any reasonable means, even when combined with auxiliary datasets.
+- **Prediction Log Identifier Decision:** **Decision — Do not store user/customer or raw order identifiers in prediction logs (and avoid persistent pseudonymised IDs in routine telemetry):** `logs/predictions.jsonl` only needs operational fields (`timestamp`, `model_version`, `endpoint`, `prediction`, `confidence`, `latency_ms`). Omitting customer/order IDs eliminates linkage and re-identification risk at ingestion without degrading latency or drift monitoring; if short-lived incident correlation is ever required during debugging, use an ephemeral, non-reversible request trace ID rotated frequently rather than a permanent user/order pseudonym.
+
+| Artifact | Field / Key | Classification | Rationale |
+| :--- | :--- | :--- | :--- |
+| `CSV: data\anomaly_truth.csv` | `order_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\customers.csv` | `customer_id` | **Direct Identifier** | Directly identifies or contacts an individual or account. |
+| `CSV: data\customers.csv` | `city` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\customers.csv` | `monthly_orders` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\customers.csv` | `avg_order_value_inr` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\customers.csv` | `promo_share` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\customers.csv` | `late_night_share` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\interactions.csv` | `user_id` | **Direct Identifier** | Directly identifies or contacts an individual or account. |
+| `CSV: data\interactions.csv` | `restaurant_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\interactions.csv` | `rating` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\orders.csv` | `order_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `customer_id` | **Direct Identifier** | Directly identifies or contacts an individual or account. |
+| `CSV: data\orders.csv` | `restaurant_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `order_ts` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `city` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `items` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `order_value_inr` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `distance_km` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `prep_time_min` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `rider_load` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `weather` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `payment_mode` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `promo_used` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\orders.csv` | `delivery_time_min` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\orders.csv` | `cancelled` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\orders.csv` | `refund_issued` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\restaurants.csv` | `restaurant_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\restaurants.csv` | `cuisine` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\restaurants.csv` | `rating` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\restaurants.csv` | `avg_prep_min` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\restaurants.csv` | `price_tier` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\test.csv` | `order_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `customer_id` | **Direct Identifier** | Directly identifies or contacts an individual or account. |
+| `CSV: data\test.csv` | `restaurant_id` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `order_ts` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `city` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `items` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `order_value_inr` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `distance_km` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `prep_time_min` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `rider_load` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `weather` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `payment_mode` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `promo_used` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `CSV: data\test.csv` | `delivery_time_min` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\test.csv` | `cancelled` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\test.csv` | `refund_issued` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `CSV: data\test.csv` | `is_value_outlier` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: logs\predictions.jsonl` | `timestamp` | **Quasi-Identifier** | Can narrow down an order, merchant, location, or time window when combined with external context. |
+| `JSON/JSONL: logs\predictions.jsonl` | `model_version` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: logs\predictions.jsonl` | `endpoint` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: logs\predictions.jsonl` | `prediction` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: logs\predictions.jsonl` | `confidence` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: logs\predictions.jsonl` | `latency_ms` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: data\golden_set.json` | `question` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+| `JSON/JSONL: data\golden_set.json` | `expected_doc_id` | **Non-Identifying** | Aggregate/model telemetry, prediction, confidence, latency, or non-identifying label/metric. |
+
+### (iii) Model Cards & Decision Log
+
+- Generated documentation artifacts: `docs\model_card_eta.md`, `docs\model_card_cancel_risk.md`, `docs\decisions.md`.
+
+### (iv) Human Oversight & Escalation Policy
+
+| Risk Band | Cancel Probability | Action | Expected / 1,000 Orders | Cost Implication |
+| :--- | :--- | :--- | ---: | :--- |
+| Low Risk | `p < 0.11` | **No action** | 838.6 | Est. INR 0.00 per 1,000 orders (838.6 orders @ INR 0.00). INR 0 cost on routine orders; relies on baseline flow. |
+| Medium Risk | `0.11 <= p < 0.35` | **Proactive confirmation message** | 140.5 | Est. INR 140.50 per 1,000 orders (140.5 orders @ INR 1.00). Low-cost automated/in-app prompt (~INR 1/order) to confirm intent early. |
+| High Risk | `p >= 0.35` | **Human support call** | 20.9 | Est. INR 167.20 per 1,000 orders (20.9 orders @ INR 8.00). Higher-cost agent outreach (~INR 8/order) focused on highest-risk orders to prevent late cancellations. |
+
+<!-- PARTE_TASK6_END -->
